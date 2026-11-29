@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AEON 2026-11 시스템 점검 보고서</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F9F7F3;
+    --bg-alt: #ECEAE3;
+    --paper: #FFFFFF;
+    --ink: #1A1A1A;
+    --ink-mid: #4A4A4A;
+    --ink-light: #767676;
+    --navy: #1E3A5F;
+    --amber: #8B6914;
+    --ok: #2E6B3E;
+    --warn: #A05C00;
+    --crit: #A01010;
+    --ok-bg: #EDF6F0;
+    --warn-bg: #FEF4E6;
+    --crit-bg: #FEF0F0;
+    --rule: #D4D0C8;
+    --accent-line: #1E3A5F;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: var(--bg); font-family: 'Noto Sans KR', sans-serif; color: var(--ink); overflow: hidden; }
+
+  /* ── DECK ── */
+  #deck { width: 100%; height: 100vh; position: relative; }
+  .slide {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    padding: 48px 64px 36px;
+    background: var(--bg);
+    opacity: 0; pointer-events: none;
+    transition: opacity .3s ease;
+  }
+  .slide.alt { background: var(--bg-alt); }
+  .slide.active { opacity: 1; pointer-events: all; }
+
+  /* ── TYPOGRAPHY ── */
+  h1 { font-family: 'Noto Serif KR', serif; font-size: 2.4rem; font-weight: 700; color: var(--navy); line-height: 1.2; }
+  h2 { font-family: 'Noto Serif KR', serif; font-size: 1.5rem; font-weight: 600; color: var(--navy); margin-bottom: 20px; padding-bottom: 8px; border-bottom: 2px solid var(--navy); }
+  h3 { font-family: 'Noto Sans KR', sans-serif; font-size: 0.95rem; font-weight: 600; color: var(--ink-mid); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 10px; }
+  p { font-size: 0.93rem; line-height: 1.65; color: var(--ink-mid); }
+  code, .mono { font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; }
+
+  /* ── SLIDE HEADER ── */
+  .slide-header {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    margin-bottom: 28px;
+  }
+  .slide-num {
+    font-family: 'JetBrains Mono', monospace; font-size: 0.75rem;
+    color: var(--ink-light); letter-spacing: .08em;
+  }
+  .tag { font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border: 1px solid var(--rule); color: var(--ink-light); letter-spacing: .04em; }
+
+  /* ── CONTENT ── */
+  .content { flex: 1; overflow: hidden; }
+  .cols { display: grid; gap: 32px; }
+  .cols-2 { grid-template-columns: 1fr 1fr; }
+  .cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+
+  /* ── TABLE ── */
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th { background: var(--navy); color: #fff; font-weight: 600; padding: 7px 12px; text-align: left; font-size: 0.78rem; letter-spacing: .03em; }
+  td { padding: 6px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr:nth-child(even) td { background: rgba(0,0,0,.025); }
+
+  /* ── STATUS DOT ── */
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .dot-ok { background: var(--ok); }
+  .dot-warn { background: var(--warn); }
+  .dot-crit { background: var(--crit); }
+  .dot-off { background: var(--ink-light); }
+
+  .badge { display: inline-block; font-size: 0.7rem; font-weight: 600; padding: 2px 7px; letter-spacing: .03em; }
+  .badge-ok { background: var(--ok-bg); color: var(--ok); }
+  .badge-warn { background: var(--warn-bg); color: var(--warn); }
+  .badge-crit { background: var(--crit-bg); color: var(--crit); }
+  .badge-off { background: #F0F0F0; color: var(--ink-light); }
+
+  /* ── ALERT BOX ── */
+  .alert { padding: 10px 14px; font-size: 0.84rem; margin-bottom: 14px; border-left: 3px solid; }
+  .alert-crit { border-color: var(--crit); background: var(--crit-bg); color: #7a0808; }
+  .alert-warn { border-color: var(--warn); background: var(--warn-bg); color: #7a3e00; }
+  .alert-ok { border-color: var(--ok); background: var(--ok-bg); color: #1e4d2b; }
+
+  /* ── PROGRESS BAR ── */
+  .prog-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; font-size: 0.82rem; }
+  .prog-label { width: 160px; flex-shrink: 0; color: var(--ink-mid); }
+  .prog-track { flex: 1; height: 10px; background: var(--rule); position: relative; }
+  .prog-fill { height: 100%; transition: width .4s ease; }
+  .prog-val { width: 36px; text-align: right; color: var(--ink-light); font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; }
+
+  /* ── COVER ── */
+  .cover-body { display: flex; flex-direction: column; justify-content: center; height: 100%; }
+  .cover-rule { width: 60px; height: 3px; background: var(--navy); margin-bottom: 20px; }
+  .cover-meta { display: flex; gap: 32px; margin-top: 28px; }
+  .meta-item { display: flex; flex-direction: column; gap: 4px; }
+  .meta-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-light); }
+  .meta-value { font-family: 'Noto Serif KR', serif; font-size: 1.1rem; font-weight: 600; color: var(--navy); }
+  .grade-box { display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 2rem; font-weight: 500; padding: 6px 16px; border: 2px solid var(--crit); color: var(--crit); }
+
+  /* ── ORG CHART (text-based) ── */
+  .org { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; line-height: 1.8; color: var(--ink-mid); background: var(--paper); padding: 16px 20px; border: 1px solid var(--rule); }
+
+  /* ── PRIORITY ── */
+  .p-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+  .p-row:last-child { border-bottom: none; }
+  .p-num { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; font-weight: 500; min-width: 24px; padding-top: 2px; }
+  .p-num.p1 { color: var(--crit); }
+  .p-num.p2 { color: var(--warn); }
+  .p-num.p3 { color: var(--amber); }
+  .p-num.p4 { color: var(--ink-light); }
+  .p-title { font-weight: 600; font-size: 0.88rem; color: var(--ink); }
+  .p-desc { font-size: 0.8rem; color: var(--ink-mid); margin-top: 2px; }
+
+  /* ── RADAR (bar-based) ── */
+  .radar-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; }
+  .radar-axis { font-size: 0.72rem; color: var(--ink-light); font-family: 'JetBrains Mono', monospace; margin-top: 4px; display: flex; justify-content: space-between; }
+
+  /* ── TIMELINE ── */
+  .timeline { position: relative; padding-left: 24px; }
+  .timeline::before { content: ''; position: absolute; left: 6px; top: 8px; bottom: 8px; width: 1px; background: var(--rule); }
+  .tl-item { position: relative; margin-bottom: 16px; }
+  .tl-dot { position: absolute; left: -24px; top: 4px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--navy); background: var(--bg); }
+  .tl-when { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--ink-light); margin-bottom: 2px; }
+  .tl-title { font-weight: 600; font-size: 0.88rem; color: var(--ink); }
+  .tl-desc { font-size: 0.8rem; color: var(--ink-mid); margin-top: 2px; }
+
+  /* ── NAV ── */
+  #nav {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 64px;
+    background: var(--paper); border-top: 1px solid var(--rule);
+    z-index: 100;
+  }
+  #nav button {
+    background: none; border: 1px solid var(--rule); padding: 5px 16px;
+    font-family: 'JetBrains Mono', monospace; font-size: 0.75rem;
+    color: var(--ink-mid); cursor: pointer; letter-spacing: .04em;
+  }
+  #nav button:hover { background: var(--navy); color: #fff; border-color: var(--navy); }
+  #nav button:disabled { opacity: .3; cursor: default; }
+  #nav button:disabled:hover { background: none; color: var(--ink-mid); border-color: var(--rule); }
+  #counter { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: var(--ink-light); }
+
+  #progress-bar {
+    position: fixed; top: 0; left: 0; height: 3px;
+    background: var(--navy); transition: width .3s ease; z-index: 200;
+  }
+
+  /* ── VAULT TREE ── */
+  .tree { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; line-height: 1.9; color: var(--ink-mid); }
+  .tree-ok { color: var(--ok); }
+  .tree-warn { color: var(--warn); }
+
+  /* small section heading */
+  .sh { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-light); margin-bottom: 6px; margin-top: 14px; }
+  .sh:first-child { margin-top: 0; }
+</style>
+</head>
+<body>
+
+<div id="progress-bar" style="width:10%"></div>
+
+<div id="deck">
+
+  <!-- ───────────────────────────────────────────
+       SLIDE 1  COVER
+  ─────────────────────────────────────────────── -->
+  <section class="slide active" data-index="0">
+    <div class="slide-header">
+      <span class="slide-num">AEON — 시스템 점검 보고서</span>
+      <span class="tag">자동 생성 · 2026-11-28</span>
+    </div>
+    <div class="cover-body">
+      <div class="cover-rule"></div>
+      <h1>2026년 11월<br>시스템 점검 보고서</h1>
+      <p style="margin-top:14px; font-size:0.95rem; color:var(--ink-mid); max-width:500px;">
+        AEON HR AI 자동화 컨설팅의 월별 기술·운영 상태 점검.<br>
+        읽은 파일 기반 실측 데이터만 반영. 가정 없음.
+      </p>
+      <div class="cover-meta">
+        <div class="meta-item">
+          <span class="meta-label">종합 등급</span>
+          <span class="grade-box">D+</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">종합 점수</span>
+          <span class="meta-value" style="color:var(--crit); font-size:1.6rem;">44 / 100</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">긴급 블로커</span>
+          <span class="meta-value" style="color:var(--crit);">Supabase DB DOWN</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">운영 단계</span>
+          <span class="meta-value">Phase 0 (창업 초기)</span>
+        </div>
+      </div>
+
+      <div class="alert alert-crit" style="margin-top:28px; max-width:620px;">
+        <strong>긴급 — 2026-11-27 실측:</strong> Supabase DB "tenant/user not found" 에러가 2026-08-31부터 현재까지 지속.
+        무료 플랜 90일 삭제 임계 직전 (약 88일 경과 추정). <strong>오늘 대시보드 확인 필수.</strong>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────────────────────
+       SLIDE 2  MCP & SKILLS
+  ─────────────────────────────────────────────── -->
+  <section class="slide alt" data-index="1">
+    <div class="slide-header">
+      <h2>MCP 서버 &amp; 스킬 인벤토리</h2>
+      <span class="slide-num">02 / 10</span>
+    </div>
+    <div class="content cols cols-2">
+      <div>
+        <h3>MCP 서버 (연결 현황)</h3>
+        <table>
+          <thead><tr><th>서버</th><th>기능</th><th>상태</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">Playwright</td><td>브라우저 자동화 (사람인 스크래핑)</td><td><span class="badge badge-ok">연결됨</span></td></tr>
+            <tr><td class="mono">Filesystem</td><td>Projects / AEON 폴더 R/W</td><td><span class="badge badge-ok">연결됨</span></td></tr>
+            <tr><td class="mono">Obsidian</td><td>REST API 통한 볼트 노트 관리</td><td><span class="badge badge-warn">불안정</span></td></tr>
+            <tr><td class="mono">Gmail</td><td>이메일 자동 발송 (이번 보고서)</td><td><span class="badge badge-ok">연결됨</span></td></tr>
+            <tr><td class="mono">GitHub</td><td>bmk3638-boop/aeon 저장소 연동</td><td><span class="badge badge-ok">연결됨</span></td></tr>
+          </tbody>
+        </table>
+        <p style="margin-top:8px; font-size:0.78rem; color:var(--warn);">
+          Obsidian REST API: 세션로그 2026-08-31 기준 "127.0.0.1:27124 connection refused" 반복 발생.
+        </p>
+      </div>
+      <div>
+        <h3>설치된 스킬</h3>
+        <table>
+          <thead><tr><th>스킬 패키지</th><th>핵심 기능</th><th>상태</th></tr></thead>
+          <tbody>
+            <tr><td>taste-skill</td><td>디자인 감각 · 고급 UI 원칙</td><td><span class="badge badge-ok">설치</span></td></tr>
+            <tr><td>UI/UX Pro Max</td><td>색상·차트·폰트 데이터팩</td><td><span class="badge badge-ok">설치</span></td></tr>
+            <tr><td>claude-obsidian</td><td>볼트 연동 (autoresearch · canvas)</td><td><span class="badge badge-ok">설치</span></td></tr>
+            <tr><td>Karpathy 원칙</td><td>코딩 철학 (Think first · Minimal)</td><td><span class="badge badge-ok">설치</span></td></tr>
+          </tbody>
+        </table>
+        <div class="sh" style="margin-top:16px;">Auto-accept 현황</div>
+        <table>
+          <thead><tr><th>설정</th><th>실제 동작</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">defaultMode: bypassPermissions</td><td><span class="badge badge-warn">VSCode 익스텐션 미작동</span></td></tr>
+            <tr><td class="mono">allow 배열 누적</td><td><span class="badge badge-ok">실제 작동 방식</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────────────────────
+       SLIDE 3  UI/UX (Huashu 대응)
+  ─────────────────────────────────────────────── -->
+  <section class="slide" data-index="2">
+    <div class="slide-header">
+      <h2>UI/UX 현황 — hr-tools-web &amp; 대시보드</h2>
+      <span class="slide-num">03 / 10</span>
+    </div>
+    <div class="content cols cols-2">
+      <div>
+        <h3>hr-tools-web 웹앱 현황</h3>
+        <table>
+          <thead><tr><th>항목</th><th>수치</th><th>비고</th></tr></thead>
+          <tbody>
+            <tr><td>프런트 페이지</td><td>63</td><td class="mono">frontend/src/pages/*.jsx</td></tr>
+            <tr><td>백엔드 라우터</td><td>37</td><td class="mono">**/router.py</td></tr>
+            <tr><td>DB 테이블</td><td>65</td><td>문서 기재 49와 차이</td></tr>
+            <tr><td>마이그레이션</td><td>031 (head)</td><td class="badge badge-ok">최신</td></tr>
+            <tr><td>테스트</td><td>107 함수 / 14 파일</td><td>E2E: .spec 6개</td></tr>
+            <tr><td>AI 런타임</td><td>Gemini 2.0 Flash</td><td>파일명은 claude_ai.py ⚠️</td></tr>
+          </tbody>
+        </table>
+        <div class="alert alert-crit" style="margin-top:12px;">
+          <strong>DB DOWN</strong> — /health/db 503 (Supabase tenant not found). 웹앱 실질적 서비스 불가.
+        </div>
+      </div>
+      <div>
+        <h3>사람인 이력서 대시보드 (동작 중)</h3>
+        <table>
+          <thead><tr><th>항목</th><th>내용</th></tr></thead>
+          <tbody>
+            <tr><td>고객사</td><td>(주)미코세라믹스 (강릉·안성)</td></tr>
+            <tr><td>공고 수</td><td>16개 이상 처리 완료</td></tr>
+            <tr><td>최근 처리</td><td>2026-05-01, 지원자 6명 스코어링</td></tr>
+            <tr><td>대시보드</td><td>HTML 로컬 생성 (dashboard.html)</td></tr>
+            <tr><td>AI 스코어링</td><td>8개 카테고리 · ~80개 키워드</td></tr>
+          </tbody>
+        </table>
+        <div class="sh" style="margin-top:14px;">디자인 품질 도구</div>
+        <p style="font-size:0.82rem; color:var(--ink-mid);">
+          taste-skill + UI/UX Pro Max 설치 완료. 대시보드 HTML 출력 품질 개선 적용 가능.<br>
+          단, 현재 미코세라믹스 납품 대시보드는 로컬 HTML 형태로 웹앱과 별도 운영 중.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────────────────────
+       SLIDE 4  AGENT ORG CHART
+  ─────────────────────────────────────────────── -->
+  <section class="slide alt" data-index="3">
+    <div class="slide-header">
+      <h2>AI 에이전트 조직도</h2>
+      <span class="slide-num">04 / 10</span>
+    </div>
+    <div class="content cols cols-2">
+      <div>
+        <div class="sh">현재 — Phase 0 (창업 초기)</div>
+        <div class="org">
+창업자 (배명규)
+  └── Claude Code  <span style="color:var(--ok)">[ 전 영역 ]</span>
+       ├── 기획 · 전략
+       ├── 문서 작성 · 볼트
+       ├── 사람인 자동화 파이프라인
+       ├── hr-tools-web 개발
+       ├── 월별 보고서 자동 생성  <span style="color:var(--ok)">← 지금</span>
+       └── 지식베이스 구축
+        </div>
+        <p style="font-size:0.8rem; color:var(--ink-mid); margin-top:10px;">
+          반복업무 에이전트 역할(이번 자동 보고서)이 실제로 작동 중.<br>
+          에이전트 분화는 Phase 3+이 목표이나 현재 미착수.
+        </p>
+      </div>
+      <div>
+        <div class="sh">목표 — Phase 3+ (에이전트 분화)</div>
+        <div class="org">
+창업자 (최종 의사결정)
+  ├── [전략] 선행개발 에이전트
+  ├── [비즈니스]
+  │    ├── 영업 에이전트     <span style="color:var(--warn)">P1</span>
+  │    ├── 마케팅 에이전트   <span style="color:var(--warn)">P1</span>
+  │    └── 재무기획 에이전트 <span style="color:var(--warn)">P1</span>
+  ├── [운영]
+  │    ├── 회계 에이전트
+  │    └── 반복업무 에이전트 <span style="color:var(--ok)">부분 가동</span>
+  └── [기술]
+       ├── 개발 에이전트
+       └── 디자인 에이전트
+        </div>
+        <table style="margin-top:12px;">
+          <thead><tr><th>에이전트</th><th>도입 시점</th><th>상태</th></tr></thead>
+          <tbody>
+            <tr><td>영업 전담</td><td>Phase 1</td><td><span class="badge badge-warn">미착수</span></td></tr>
+            <tr><td>마케팅 전담</td><td>Phase 1</td><td><span class="badge badge-warn">미착수</span></td></tr>
+            <tr><td>반복업무 전담</td><td>Phase 2</td><td><span class="badge badge-ok">부분 가동</span></td></tr>
+            <tr><td>디자인 전담</td><td>사업계획서 통과 후</td><td><span class="badge badge-off">미착수</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────────────────────
+       SLIDE 5  OBSIDIAN VAULT
+  ─────────────────────────────────────────────── -->
+  <section class="slide" data-index="4">
+    <div class="slide-header">
+      <h2>Obsidian 볼트 구조 &amp; 동기화 상태</h2>
+      <span class="slide-num">05 / 10</span>
+    </div>
+    <div class="content cols cols-2">
+      <div>
+        <div class="sh">폴더 구조</div>
+        <div class="tree">
+<span class="tree-ok">AEON/</span>
+├── 00_사업/          제품로드맵·에이전트·서비스카탈로그
+├── 01_고객/          고객사 파일 (미코세라믹스 등)
+├── 02_솔루션/        HR자동화모듈·사람인 파이프라인
+│   └── 성공로그/     <span class="tree-ok">6개</span>
+├── 03_영업/          제안서·가격표 <span class="tree-warn">(가격표 미작성)</span>
+├── 04_지식베이스/    참조 자료
+├── 05_운영/          세션로그·데일리레포트·월별보고서
+│   └── 세션로그/     <span class="tree-ok">25개</span> (최신 2026-11-27)
+└── 06_학습/          Claude 스킬·GitHub 레포 평가
+        </div>
+      </div>
+      <div>
+        <div class="sh">노트 위생 상태</div>
+        <table>
+          <thead><tr><th>항목</th><th>상태</th></tr></thead>
+          <tbody>
+            <tr><td>세션로그 체계</td><td><span class="badge badge-ok">YYYY-MM-DD 형식 준수</span></td></tr>
+            <tr><td>프론트매터</td><td><span class="badge badge-ok">대부분 적용됨</span></td></tr>
+            <tr><td>위키링크</td><td><span class="badge badge-warn">일부 고아 가능성</span></td></tr>
+            <tr><td>인코딩</td><td><span class="badge badge-warn">일부 mojibake 발생</span></td></tr>
+            <tr><td>MOC 허브</td><td><span class="badge badge-warn">미완성 (부분)</span></td></tr>
+          </tbody>
+        </table>
+        <div class="sh" style="margin-top:14px;">Git 동기화 (bmk3638-boop/aeon)</div>
+        <table>
+          <thead><tr><th>항목</th><th>내용</th></tr></thead>
+          <tbody>
+            <tr><td>저장소</td><td class="mono">bmk3638-boop/aeon</td></tr>
+            <tr><td>브랜치</td><td class="mono">main</td></tr>
+            <tr><td>이번 보고서</td><td>자동 커밋·푸시 예정</td></tr>
+          </tbody>
+        </table>
+        <div class="alert alert-warn" style="margin-top:10px; font-size:0.8rem;">
+          세션로그 2026-07-13, 2026-08-31: 인코딩 깨짐 (mojibake). UTF-8 BOM 없이 저장 규칙 재점검 필요.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────────────────────
+       SLIDE 6  IMPLEMENTATION STATUS
+  ─────────────────────────────────────────────── -->
+  <section class="slide alt" data-index="5">
+    <div class="slide-header">
+      <h2>구현 현황 — 진행률</h2>
+      <span class="slide-num">06 / 10</span>
+    </div>
+    <div class="content">
+      <div class="cols cols-2">
+        <div>
+          <h3>모듈별 완성도</h3>
+
+          <div class="prog-row">
+            <span class="prog-label">사람인 파이프라인 v3</span>
+            <div class="prog-track"><div class="prog-fill" style="width:88%; background:var(--ok)"></div></div>
+            <span class="prog-val">88%</span>
+          </div>
+          <div class="prog-row">
+            <span class="prog-label">HR OS 웹앱 (코드)</span>
+            <div class="prog-track"><div class="prog-fill" style="width:60%; background:var(--amber)"></div></div>
+            <span class="prog-val">60%</span>
+          </div>
+          <div class="prog-row">
+            <span class="prog-label">HR OS DB 연결</span>
+            <div class="prog-track"><div class="prog-fill" style="width:8%; background:var(--crit)"></div></div>
+            <span class="prog-val">8%</span>
+          </div>
+          <div class="prog-row">
+            <span class="prog-label">서비스 카탈로그</span>
+            <div class="prog-track"><div class="prog-fill" style="width:35%; background:var(--warn)"></div></div>
+            <span class="prog-val">35%</span>
+          </div>
+          <div class="prog-row">
+            <span class="prog-label">가격표·계약서</span>
+            <div class="prog-track"><div class="prog-fill" style="width:5%; background:var(--crit)"></div></div>
+            <span class="prog-val">5%</span>
+          </div>
+          <div class="prog-row">
+            <span class="prog-label">영업 파이프라인</span>
+            <div class="prog-track"><div class="prog-fill" style="width:5%; background:var(--crit)"></div></div>
+            <span class="prog-val">5%</span>
+          </div>
+          <div class="prog-row">
+            <span class="prog-label">볼트·문서 체계</span>
+            <div class="prog-track"><div class="prog-fill" style="width:72%; background:var(--ok)"></div></div>
+            <span class="prog-val">72%</span>
+          </div>
+          <div class="prog-row">
+            <span class="prog-label">에이전트 조직화</span>
+            <div class="prog-track"><div class="prog-fill" style="width:18%; background:var(--warn)"></div></div>
+            <span class="prog-val">18%</span>
+          </div>
+        </div>
+        <div>
+          <h3>사람인 파이프라인 — 실제 운영 성과</h3>
+          <table>
+            <thead><tr><th>날짜</th><th>처리 공고</th><th>지원자</th></tr></thead>
+            <tbody>
+              <tr><td>2026-05-01</td><td>미코세라믹스 품질관리 4개</td><td>6명</td></tr>
+              <tr><td>2026-04-26</td><td>미코세라믹스 전체 12개</td><td>35명</td></tr>
+              <tr><td>2026-04-25</td><td>미코세라믹스 전체</td><td>다수</td></tr>
+              <tr><td>2026-04-22</td><td>초기 테스트</td><td>파이프라인 완성</td></tr>
+            </tbody>
+          </table>
+          <div class="alert alert-ok" style="margin-top:12px; font-size:0.8rem;">
+            <strong>가장 성숙한 모듈.</strong> Chrome 9222포트 디버깅 세션 연결 → ZIP 다운로드 → PDF 파싱 → AI 스코어링 → HTML 대시보드까지 완전 자동화.
+          </div>
+          <div class="alert alert-warn" style="margin-top:8px; font-size:0.8rem;">
+            <strong>단일 고객 의존:</strong> 미코세라믹스 1곳. 2호 고객 없으면 매출 없음.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────────────────────
+       SLIDE 7  ISO / LAW COMPLIANCE
+  ─────────────────────────────────────────────── -->
+  <section class="slide" data-index="6">
+    <div class="slide-header">
+      <h2>법률·보안 준수 점검</h2>
+      <span class="slide-num">07 / 10</span>
+    </div>
+    <div class="content">
+      <table style="margin-bottom:16px;">
+        <thead><tr><th>법률·기준</th><th>적용 영역</th><th>현황</th><th>판정</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>개인정보보호법</td>
+            <td>사람인 지원자 이력서 수집·처리</td>
+            <td>로드맵에 "법률검토 필수" 명시. 실제 검토 미완료.</td>
+            <td><span class="badge badge-warn">검토 필요</span></td>
+          </tr>
+          <tr>
+            <td>채용플랫폼 이용약관</td>
+            <td>사람인 자동화 스크래핑</td>
+            <td>Playwright 자동화 사용 중. 약관 적합성 미확인.</td>
+            <td><span class="badge badge-warn">미확인</span></td>
+          </tr>
+          <tr>
+            <td>bcrypt 로그인 보안</td>
+            <td>hr-tools-web 사용자 인증</td>
+            <td>전체 $2b$ 해시, len 60 확인됨 (11-27 실측).</td>
+            <td><span class="badge badge-ok">준수</span></td>
+          </tr>
+          <tr>
+            <td>사람인 비밀번호 관리</td>
+            <td>기업 로그인 자격증명</td>
+            <td>디스크 평문 저장 아님 — env 변수·subprocess 주입 (비영속). in-memory 로그 노출 가능성 점검 필요.</td>
+            <td><span class="badge badge-warn">재검토 필요</span></td>
+          </tr>
+          <tr>
+            <td>Supabase 데이터 보안</td>
+            <td>hr-tools-web DB (65 테이블)</td>
+            <td>DB DOWN으로 실질 접근 불가. 보안 검증 자체가 불가능한 상태.</td>
+            <td><span class="badge badge-crit">DB DOWN</span></td>
+          </tr>
+          <tr>
+            <td>근로기준법 / 위치정보보호법</td>
+            <td>근태·위치 모듈</td>
+            <td>아이디어 단계. 미구현.</td>
+            <td><span class="badge badge-off">해당 없음</span></td>
+          </tr>
+          <tr>
+            <td>GEMINI_API_KEY 관리</td>
+            <td>AI 스코어링 (.env)</td>
+            <td>.gitignore 처리됨. 형식 정상.</td>
+            <td><span class="badge badge-ok">준수</span></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="alert alert-warn" style="font-size:0.82rem;">
+        <strong>가장 큰 법률 리스크:</strong> 지원자 개인정보를 동의 없이 자동 수집·저장하는 행위는 개인정보보호법 위반 소지.
+        미코세라믹스 측 법인 계정 로그인 후 처리라도, 지원자 동의 체계가 플랫폼에서 처리되는지 별도 확인 필요.
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────────────────────
+       SLIDE 8  GAP ANALYSIS
+  ─────────────────────────────────────────────── -->
+  <section class="slide alt" data-index="7">
+    <div class="slide-header">
+      <h2>갭 분석 — 우선순위별 과제</h2>
+      <span class="slide-num">08 / 10</span>
+    </div>
+    <div class="content">
+      <div class="p-row">
+        <div class="p-num p1">P1</div>
+        <div>
+          <div class="p-title">Supabase DB 복구 — 긴급</div>
+          <div class="p-desc">
+            2026-08-31~11-27 90일 임계 직전. "tenant/user not found" = 무료 플랜 Paused 가능성 높음.
+            대시보드 Restore → .env / GitHub Secrets / Railway 3곳 DATABASE_URL 동일 입력 → /health/db 200 확인.
+            복구 불가 시: 백업 다운로드 후 새 프로젝트 생성.
+          </div>
+        </div>
+      </div>
+      <div class="p-row">
+        <div class="p-num p1">P1</div>
+        <div>
+          <div class="p-title">가격표 작성 — 영업 불가 상태</div>
+          <div class="p-desc">
+            서비스 카탈로그 Tier 1~4 완성에도 불구, 가격표(03_영업/가격표.md)가 미작성.
+            고객 미팅에서 견적을 제시할 수 없는 상태. → 이번 주 작성 목표.
+          </div>
+        </div>
+      </div>
+      <div class="p-row">
+        <div class="p-num p2">P2</div>
+        <div>
+          <div class="p-title">파일명 혼선 해소 (claude_ai.py ↔ Gemini)</div>
+          <div class="p-desc">
+            실제 AI 런타임은 Gemini(gemini-2.0-flash)인데 파일명은 claude_ai.py.
+            gemini.py는 claude_ai를 재수출하는 껍데기. 이 혼선이 문서 전반의 "AI 엔진 오기재" 원인.
+            → 리네임 or 주석 명확화 필요.
+          </div>
+        </div>
+      </div>
+      <div class="p-row">
+        <div class="p-num p2">P2</div>
+        <div>
+          <div class="p-title">2호 고객 확보 — 단일 고객 위험</div>
+          <div class="p-desc">
+            현재 미코세라믹스 1곳. 계약이 종료되면 매출 0. 영업 에이전트·마케팅 에이전트 미착수 상태.
+            최소한 콜드 아웃리치 대상 목록과 제안서 템플릿 준비 필요.
+          </div>
+        </div>
+      </div>
+      <div class="p-row">
+        <div class="p-num p3">P3</div>
+        <div>
+          <div class="p-title">Obsidian REST API 안정화</div>
+          <div class="p-desc">
+            127.0.0.1:27124 연결 거부 반복 → 볼트 세션로그 자동 append 미작동.
+            수동 저장으로 대체 중. Obsidian 앱 실행 상태 + Local REST API 플러그인 활성화 확인 필요.
+          </div>
+        </div>
+      </div>
+      <div class="p-row">
+        <div class="p-num p3">P3</div>
+        <div>
+          <div class="p-title">세션로그 mojibake 해결</div>
+          <div class="p-desc">
+            07-13, 08-31 세션로그 한글 깨짐. CLAUDE.md "UTF-8 BOM 없이" 저장 규칙이 일부 세션에서 미적용.
+            저장 도구·설정 재검토 필요.
+          </div>
+        </div>
+      </div>
+      <div class="p-row">
+        <div class="p-num p4">P4</div>
+        <div>
+          <div class="p-title">DB 90일 재발방지 — 자동 깨우기</div>
+          <div class="p-desc">
+            DB 복구 후: GitHub Actions 하루 1회 /health 호출 또는 Supabase 유료($25/월) 전환. 무료 플랜 반복 정지 방지.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────────────────────
+       SLIDE 9  SELF-SCORE
+  ─────────────────────────────────────────────── -->
+  <section class="slide" data-index="8">
+    <div class="slide-header">
+      <h2>종합 자기평가 — 44 / 100</h2>
+      <span class="slide-num">09 / 10</span>
+    </div>
+    <div class="content cols cols-2">
+      <div>
+        <h3>차원별 점수</h3>
+
+        <div class="prog-row">
+          <span class="prog-label">채용 자동화 완성도</span>
+          <div class="prog-track"><div class="prog-fill" style="width:88%; background:var(--ok)"></div></div>
+          <span class="prog-val">88</span>
+        </div>
+        <div class="prog-row">
+          <span class="prog-label">MCP/도구 연결성</span>
+          <div class="prog-track"><div class="prog-fill" style="width:70%; background:var(--ok)"></div></div>
+          <span class="prog-val">70</span>
+        </div>
+        <div class="prog-row">
+          <span class="prog-label">볼트·문서 체계</span>
+          <div class="prog-track"><div class="prog-fill" style="width:72%; background:var(--ok)"></div></div>
+          <span class="prog-val">72</span>
+        </div>
+        <div class="prog-row">
+          <span class="prog-label">웹앱 코드 완성도</span>
+          <div class="prog-track"><div class="prog-fill" style="width:60%; background:var(--amber)"></div></div>
+          <span class="prog-val">60</span>
+        </div>
+        <div class="prog-row">
+          <span class="prog-label">DB / 인프라</span>
+          <div class="prog-track"><div class="prog-fill" style="width:8%; background:var(--crit)"></div></div>
+          <span class="prog-val">8</span>
+        </div>
+        <div class="prog-row">
+          <span class="prog-label">법률 준수</span>
+          <div class="prog-track"><div class="prog-fill" style="width:35%; background:var(--warn)"></div></div>
+          <span class="prog-val">35</span>
+        </div>
+        <div class="prog-row">
+          <span class="prog-label">영업 준비도</span>
+          <div class="prog-track"><div class="prog-fill" style="width:12%; background:var(--crit)"></div></div>
+          <span class="prog-val">12</span>
+        </div>
+        <div class="prog-row">
+          <span class="prog-label">에이전트 조직</span>
+          <div class="prog-track"><div class="prog-fill" style="width:18%; background:var(--warn)"></div></div>
+          <span class="prog-val">18</span>
+        </div>
+
+        <div style="margin-top:16px; padding:12px 16px; background:var(--crit-bg); border-left:3px solid var(--crit);">
+          <span style="font-family:'JetBrains Mono',monospace; font-size:1.4rem; color:var(--crit); font-weight:500;">종합: 44 / 100 &nbsp; D+</span>
+        </div>
+      </div>
+      <div>
+        <h3>평가 근거</h3>
+        <table>
+          <thead><tr><th>강점</th><th>약점</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>사람인 파이프라인 실제 운영 중 (미코세라믹스)</td>
+              <td>Supabase DB DOWN → 웹앱 실질 사용 불가</td>
+            </tr>
+            <tr>
+              <td>MCP 3개 + 스킬 4개 세팅 완료</td>
+              <td>가격표 미작성 → 영업 불가</td>
+            </tr>
+            <tr>
+              <td>볼트 세션로그 25개, 체계적 추적</td>
+              <td>고객 1곳 (미코세라믹스만)</td>
+            </tr>
+            <tr>
+              <td>hr-tools-web 코드베이스 상당 (65테이블·63페이지)</td>
+              <td>세션로그 2개 mojibake (한글 깨짐)</td>
+            </tr>
+            <tr>
+              <td>반복업무 에이전트 가동 (이번 보고서 자동 생성)</td>
+              <td>에이전트 조직 Phase 0 (1인 체제)</td>
+            </tr>
+          </tbody>
+        </table>
+        <p style="font-size:0.8rem; color:var(--ink-mid); margin-top:12px;">
+          DB DOWN 하나가 전체 점수를 10점 이상 끌어내리는 구조. 복구 시 55~60점대 가능.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────────────────────
+       SLIDE 10  ROADMAP
+  ─────────────────────────────────────────────── -->
+  <section class="slide alt" data-index="9">
+    <div class="slide-header">
+      <h2>로드맵 &amp; 다음 단계</h2>
+      <span class="slide-num">10 / 10</span>
+    </div>
+    <div class="content cols cols-2">
+      <div>
+        <h3>단기 (2026-11~12)</h3>
+        <div class="timeline">
+          <div class="tl-item">
+            <div class="tl-dot" style="border-color:var(--crit); background:var(--crit-bg)"></div>
+            <div class="tl-when">즉시 — 금주</div>
+            <div class="tl-title" style="color:var(--crit)">Supabase 대시보드 확인 → DB 복구</div>
+            <div class="tl-desc">Paused 상태면 Restore. /health/db 200 확인. 3곳 DATABASE_URL 동기화.</div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-dot" style="border-color:var(--warn)"></div>
+            <div class="tl-when">2026-12-01까지</div>
+            <div class="tl-title">가격표 (03_영업/가격표.md) 작성</div>
+            <div class="tl-desc">Tier 1~4 단가 초안. 외부 견적 제시 가능 상태로.</div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-dot" style="border-color:var(--amber)"></div>
+            <div class="tl-when">2026-12</div>
+            <div class="tl-title">claude_ai.py 네이밍 정리</div>
+            <div class="tl-desc">파일명 혼선 해소. AX 종합정리 문서 테이블 수 수정 (49→65).</div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-dot"></div>
+            <div class="tl-when">2026-12</div>
+            <div class="tl-title">DB 재발방지: GitHub Actions 헬스체크</div>
+            <div class="tl-desc">하루 1회 /health 호출. 무료 플랜 90일 정지 예방.</div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <h3>중장기 (2027)</h3>
+        <div class="timeline">
+          <div class="tl-item">
+            <div class="tl-dot" style="border-color:var(--navy)"></div>
+            <div class="tl-when">2027 Q1</div>
+            <div class="tl-title">미코세라믹스 2호 고객 확보 → 첫 계약 매출</div>
+            <div class="tl-desc">영업 아웃리치 시작. 콜드 이메일 + 제안서 템플릿 완성. HR 채용 자동화 니즈 있는 중소 제조업 타겟.</div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-dot" style="border-color:var(--navy)"></div>
+            <div class="tl-when">2027 Q1~Q2</div>
+            <div class="tl-title">모두의 창업 준비 (아이디어 1+2 발표)</div>
+            <div class="tl-desc">HR 챗봇 (아이디어 2) 프로토타입. 벡터DB 인덱싱 POC.</div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-dot" style="border-color:var(--navy)"></div>
+            <div class="tl-when">2027 Q2</div>
+            <div class="tl-title">Phase 1 에이전트 도입 (영업·마케팅)</div>
+            <div class="tl-desc">현재 Phase 0 (Claude Code 1인 체제) → 역할 분화 시작.</div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-dot" style="border-color:var(--navy)"></div>
+            <div class="tl-when">2027 H2+</div>
+            <div class="tl-title">아이디어 3+4 (근태·급여 ERP)</div>
+            <div class="tl-desc">채용 → 근태 → 급여 → 종합 대시보드 순차 구현. 궁극 목표: 벡터DB 기반 경영 종합 SaaS.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- ── NAVIGATION ── -->
+<div id="nav">
+  <button id="btn-prev" disabled onclick="go(-1)">← PREV</button>
+  <span id="counter">1 / 10</span>
+  <button id="btn-next" onclick="go(1)">NEXT →</button>
+</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const counter = document.getElementById('counter');
+  const btnPrev = document.getElementById('btn-prev');
+  const btnNext = document.getElementById('btn-next');
+  const bar = document.getElementById('progress-bar');
+  let cur = 0;
+
+  function show(n) {
+    slides[cur].classList.remove('active');
+    cur = Math.max(0, Math.min(n, slides.length - 1));
+    slides[cur].classList.add('active');
+    counter.textContent = (cur + 1) + ' / ' + slides.length;
+    btnPrev.disabled = cur === 0;
+    btnNext.disabled = cur === slides.length - 1;
+    bar.style.width = ((cur + 1) / slides.length * 100) + '%';
+  }
+
+  function go(d) { show(cur + d); }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') go(1);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') go(-1);
+  });
+</script>
+</body>
+</html>
