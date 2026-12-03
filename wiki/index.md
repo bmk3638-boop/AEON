@@ -28,6 +28,7 @@ updated: 2026-05-09
 - [[concepts/모나드-몰트]] — AEON 운영 철학
 - [[concepts/스킬시스템]] — Claude 스킬 23개 운용법
 - [[concepts/멀티유저아키텍처]] — 다중 사용자 인증 구조
+- [[concepts/AEON-HOUSE-기술백과사전]] — 기술 용어·WBS 기준 문서 (v3.0)
 
 ## Domains (도메인 영역)
 - [[domains/채용자동화]] — 사람인 파이프라인 기술
